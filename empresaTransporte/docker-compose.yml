@@ -1,0 +1,110 @@
+services:
+  db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: ct
+      POSTGRES_PASSWORD: ct
+      POSTGRES_DB: mydb
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - spring-net
+
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - "8083:8080"
+    networks:
+      - spring-net
+
+  eureka-server:
+    build:
+      context: ./microservice-eureka/
+    image: eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - spring-net
+
+  microservice-config:
+    build:
+      context: ./microservice-config/
+    container_name: microservice-config
+    depends_on:
+      - db
+      - eureka-server
+    ports:
+      - "8888:8888"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    networks:
+      - spring-net
+
+
+  ms-localizacion:
+    build:
+      context: ./microservice-localizacion/
+    container_name: microservice-localizacion
+    depends_on:
+      - microservice-config
+      - eureka-server
+      - db
+    ports:
+      - "9086:8086"
+    environment:
+      SPRING_CONFIG_IMPORT: optional:configserver:http://microservice-config:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/mydb
+      SPRING_DATASOURCE_USERNAME: ct
+      SPRING_DATASOURCE_PASSWORD: ct
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    networks:
+      - spring-net
+
+  microservice-camiones:
+    build:
+      context: ./microservice-camiones/
+    container_name: microservice-camiones
+    depends_on:
+      - microservice-config
+      - eureka-server
+      - db
+    # El config 'msvc-camiones' en el repo define server.port: 8081
+    ports:
+      - "9082:8081"
+    environment:
+      SPRING_CONFIG_IMPORT: optional:configserver:http://microservice-config:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/mydb
+      SPRING_DATASOURCE_USERNAME: ct
+      SPRING_DATASOURCE_PASSWORD: ct
+    networks:
+      - spring-net
+
+  
+  api-gateway:
+    build:
+      context: ./api-gateway/
+    container_name: api-gateway
+    depends_on:
+      - microservice-config
+      - eureka-server
+    ports:
+      - "9081:8080"
+    environment:
+      SPRING_CONFIG_IMPORT: optional:configserver:http://microservice-config:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+    networks:
+      - spring-net
+
+volumes:
+  pgdata:
+
+networks:
+  spring-net:
+    driver: bridge

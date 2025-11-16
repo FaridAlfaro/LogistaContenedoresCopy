@@ -1,0 +1,21 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+
+      routes:
+        - id: camiones
+          uri: 'http://localhost:8081'
+          predicates:
+            - Path=/api/camiones
+            
+eureka:
+  client:
+    register-with-eureka: false
